@@ -1,3 +1,9 @@
+// Copyright 2018 Máté Gulyás
+// Modified 2026 by Farzan Hajian (jxon project).
+//
+// Licensed under the Apache License, Version 2.0.
+// See LICENSE.txt in the project root.
+
 package main
 
 import "testing"

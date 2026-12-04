@@ -1,5 +1,6 @@
-jsonui
-log.txt
+# Build output
+/jxon
+/jxon.exe
+
+# Coverage
 coverage.out
-.DS_Store
-dist/
