@@ -2,7 +2,10 @@ module github.com/FarzanHajian/jxon
 
 go 1.26.0
 
-require github.com/awesome-gocui/gocui v1.1.1-0.20260825101030-76424747ab1f
+require (
+	github.com/atotto/clipboard v0.1.4
+	github.com/awesome-gocui/gocui v1.1.1-0.20260825101030-76424747ab1f
+)
 
 require (
 	github.com/BurntSushi/toml v1.4.1-0.20240526193622-a339e1f7089c // indirect

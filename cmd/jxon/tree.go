@@ -51,6 +51,8 @@ type treeNode interface {
 	collapseAll()
 	expandAll()
 	isExpanded() bool
+	expand()
+	collapse()
 }
 
 type baseTreeNode struct {
@@ -63,6 +65,14 @@ func (n *baseTreeNode) isExpanded() bool {
 
 func (n *baseTreeNode) toggleExpanded() {
 	n.expanded = !n.expanded
+}
+
+func (n *baseTreeNode) expand() {
+	n.expanded = true
+}
+
+func (n *baseTreeNode) collapse() {
+	n.expanded = false
 }
 
 type complexNode struct {

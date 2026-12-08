@@ -47,8 +47,17 @@ Move up 15 lines
 #### `h` / `?`
 Toggle help view
 
-#### `e`
+#### `e` / `Enter`
 Toggle node (expand or collapse)
+
+#### `ArrowRight`
+Expand node
+
+#### `ArrowLeft`
+Collapse node
+
+#### `Space`
+Copy the selected node's JSON to the clipboard (on Linux this needs `xclip`, `xsel` or `wl-clipboard`)
 
 #### `E`
 Expand all nodes

@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/atotto/clipboard"
 	"github.com/awesome-gocui/gocui"
 )
 
@@ -66,7 +67,10 @@ j/ArrowDown  ═  Move a line down
 k/ArrowUp    ═  Move a line up
 J/PageDown   ═  Move 15 lines down
 K/PageUp     ═  Move 15 lines up
-e            ═  Toggle expand/collapse node
+e/ENTER      ═  Toggle expand/collapse node
+SPACE        ═  Copy node JSON to clipboard
+ArrowRight   ═  Expand node
+ArrowLeft    ═  Collapse node
 E            ═  Expand all nodes
 C            ═  Collapse all nodes
 q/ctrl+c     ═  Exit
@@ -93,7 +97,7 @@ func main() {
 	var err error
 	r, err := openInput(flag.Args())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "jxon:", err, "\n")
+		fmt.Fprintf(os.Stderr, "jxon: %v\n\n", err)
 		flag.Usage()
 		os.Exit(2)
 	}
@@ -144,10 +148,22 @@ func main() {
 	if err := g.SetKeybinding(treeView, 'e', gocui.ModNone, toggleExpand); err != nil {
 		log.Panicln(err)
 	}
+	if err := g.SetKeybinding(treeView, gocui.KeyEnter, gocui.ModNone, toggleExpand); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(treeView, gocui.KeySpace, gocui.ModNone, copyNode); err != nil {
+		log.Panicln(err)
+	}
 	if err := g.SetKeybinding(treeView, 'E', gocui.ModNone, expandAll); err != nil {
 		log.Panicln(err)
 	}
 	if err := g.SetKeybinding(treeView, 'C', gocui.ModNone, collapseAll); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(treeView, gocui.KeyArrowRight, gocui.ModNone, expand); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(treeView, gocui.KeyArrowLeft, gocui.ModNone, collapse); err != nil {
 		log.Panicln(err)
 	}
 	if err := g.SetKeybinding("", 'h', gocui.ModNone, toggleHelp); err != nil {
@@ -266,6 +282,7 @@ func drawJSON(g *gocui.Gui) error {
 	p := findTreePosition(g)
 	treeTodraw := tree.find(p)
 	if treeTodraw != nil {
+		dv.Title = " " + textView + " "
 		dv.Clear()
 		fmt.Fprint(dv, treeTodraw.String(2, 0))
 	}
@@ -367,11 +384,40 @@ func collapseAll(g *gocui.Gui, v *gocui.View) error {
 	return drawTree(g, tree)
 }
 
+func expand(g *gocui.Gui, v *gocui.View) error {
+	p := findTreePosition(g)
+	subTree := tree.find(p)
+	subTree.expand()
+	return drawTree(g, tree)
+}
+
+func collapse(g *gocui.Gui, v *gocui.View) error {
+	p := findTreePosition(g)
+	subTree := tree.find(p)
+	subTree.collapse()
+	return drawTree(g, tree)
+}
+
 func toggleExpand(g *gocui.Gui, v *gocui.View) error {
 	p := findTreePosition(g)
 	subTree := tree.find(p)
 	subTree.toggleExpanded()
 	return drawTree(g, tree)
+}
+
+func copyNode(g *gocui.Gui, v *gocui.View) error {
+	node := tree.find(findTreePosition(g))
+	if node == nil {
+		return nil
+	}
+	status := " " + textView + " (copied) "
+	if err := clipboard.WriteAll(node.String(2, 0)); err != nil {
+		status = " " + textView + " (copy failed: " + err.Error() + ") "
+	}
+	if tv, err := g.View(textView); err == nil {
+		tv.Title = status
+	}
+	return nil
 }
 
 func cursorMovement(d int) func(g *gocui.Gui, v *gocui.View) error {
