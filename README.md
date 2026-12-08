@@ -1,41 +1,54 @@
-# JSONUI
-[![](https://travis-ci.org/gulyasm/jsonui.svg?branch=master)](https://travis-ci.org/gulyasm/jsonui) [![](https://goreportcard.com/badge/github.com/gulyasm/jsonui)](https://goreportcard.com/report/github.com/gulyasm/jsonui)
+<p align="center"><img src="assets/logo-256.png" alt="jxon logo" width="160"></p>
 
-`jsonui` is an interactive JSON explorer in your command line. You can pipe any JSON into `jsonui` and explore it, copy the path for each element.
+# jxon
+[![CI](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/FarzanHajian/jxon)](https://github.com/FarzanHajian/jxon/releases/latest)
 
-![](img/jsonui.gif)
+`jxon` is an interactive JSON explorer in your command line. Pipe any JSON into `jxon` to explore it as a collapsible tree, and see the JSON and the access path of each element.
+
+![](assets/jxon.gif)
 
 ## Install
-`go get -u github.com/gulyasm/jsonui`
+Requires Go 1.26 or newer:
+```
+go install github.com/FarzanHajian/jxon/cmd/jxon@latest
+```
+This installs the `jxon` binary into `$(go env GOPATH)/bin`. Make sure that directory is on your `PATH`.
 
 ## Binary Releases
-[Binary releases are availabe](https://github.com/gulyasm/jsonui/releases)
+[Binary releases are available](https://github.com/FarzanHajian/jxon/releases) for Linux, macOS and Windows.
 
 ## Usage
-Just use the standard output:
+Pipe JSON into `jxon` through standard input:
 ```
-cat test_big.json | jsonui
+cat big.json | jxon
+jxon < big.json
+```
+
+Print the version:
+```
+jxon --version
 ```
 
 ### Keys
 
-#### `j`, `DownArrow`
+#### `j` / `ArrowDown`
 Move down a line
 
-#### `k`, `DownUp`
+#### `k` / `ArrowUp`
 Move up a line
 
-#### `J/PageDown`
+#### `J` / `PageDown`
 Move down 15 lines
 
-#### `K/PageUp`
+#### `K` / `PageUp`
 Move up 15 lines
 
-#### `h/?`
-Toggle Help view
+#### `h` / `?`
+Toggle help view
 
 #### `e`
-Toggle node (expend or collapse)
+Toggle node (expand or collapse)
 
 #### `E`
 Expand all nodes
@@ -43,10 +56,9 @@ Expand all nodes
 #### `C`
 Collapse all nodes
 
-#### `q/Ctrl+C`
-Quit jsonui
+#### `q` / `Ctrl+C`
+Quit jxon
 
 
 ## Acknowledgments
-Special thanks for [asciimoo](https://github.com/asciimoo) and the [wuzz](https://github.com/asciimoo/wuzz) project for all the help and suggestions.  
-
+jxon is a fork of [jsonui](https://github.com/gulyasm/jsonui) by [Máté Gulyás](https://github.com/gulyasm). The original author thanked [asciimoo](https://github.com/asciimoo) and the [wuzz](https://github.com/asciimoo/wuzz) project for their help and suggestions.

@@ -1,17 +1,22 @@
+// Copyright 2018 Máté Gulyás
+// Modified 2026 by Farzan Hajian (jxon project).
+//
+// Licensed under the Apache License, Version 2.0.
+// See LICENSE.txt in the project root.
+
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
-	"io/ioutil"
 	"log"
 	"math"
 	"os"
 	"strings"
 
-	"github.com/jroimartin/gocui"
+	"github.com/awesome-gocui/gocui"
 )
-
-const VERSION = "1.0.1"
 
 const (
 	treeView = "tree"
@@ -25,26 +30,8 @@ type position struct {
 	margin int
 }
 
-func (p position) getCoordinate(max int) int {
-	// value = prc * MAX + abs
-	return int(p.prc*float32(max)) - p.margin
-}
-
 type viewPosition struct {
 	x0, y0, x1, y1 position
-}
-
-func logFile(s string) error {
-	d1 := []byte(s + "\n")
-	return ioutil.WriteFile("log.txt", d1, 0644)
-}
-
-func (vp viewPosition) getCoordinates(maxX, maxY int) (int, int, int, int) {
-	var x0 = vp.x0.getCoordinate(maxX)
-	var y0 = vp.y0.getCoordinate(maxY)
-	var x1 = vp.x1.getCoordinate(maxX)
-	var y1 = vp.y1.getCoordinate(maxY)
-	return x0, y0, x1, y1
 }
 
 var helpWindowToggle = false
@@ -70,15 +57,36 @@ var viewPositions = map[string]viewPosition{
 	},
 }
 
+const helpMessage = `
+jxon - Help
+----------------------------------------------
+j/ArrowDown  ═  Move a line down
+k/ArrowUp    ═  Move a line up
+J/PageDown   ═  Move 15 lines down
+K/PageUp     ═  Move 15 lines up
+e            ═  Toggle expand/collapse node
+E            ═  Expand all nodes
+C            ═  Collapse all nodes
+q/ctrl+c     ═  Exit
+h/?          ═  Toggle help message
+`
+
 var tree treeNode
 
 func main() {
+	showVersion := flag.Bool("version", false, "print the version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println("jxon", version)
+		return
+	}
+
 	var err error
 	tree, err = fromReader(os.Stdin)
 	if err != nil {
-		log.Panicln(err)
+		log.Fatalln(err)
 	}
-	g, err := gocui.NewGui(gocui.OutputNormal)
+	g, err := gocui.NewGui(gocui.OutputTrue, false)
 	if err != nil {
 		log.Panicln(err)
 	}
@@ -132,49 +140,42 @@ func main() {
 	if err := g.SetKeybinding("", '?', gocui.ModNone, toggleHelp); err != nil {
 		log.Panicln(err)
 	}
-	g.SelFgColor = gocui.ColorBlack
-	g.SelBgColor = gocui.ColorGreen
-
-	if err := g.MainLoop(); err != nil && err != gocui.ErrQuit {
+	if err := g.MainLoop(); err != nil && !errors.Is(err, gocui.ErrQuit) {
 		log.Panicln(err)
 	}
 }
 
-const helpMessage = `
-JSONUI - Help
-----------------------------------------------
-j/ArrowDown		═ 	Move a line down
-k/ArrowUp 		═ 	Move a line up
-J/PageDown		═ 	Move 15 line down
-K/PageUp 		═ 	Move 15 line up
-e				═ 	Toggle expend/collapse node
-E				═ 	Expand all nodes
-C				═ 	Collapse all nodes
-q/ctrl+c		═ 	Exit
-h/?				═ 	Toggle help message
-`
+func (p position) getCoordinate(max int) int {
+	// value = prc * MAX + abs
+	return int(p.prc*float32(max)) - p.margin
+}
+
+func (vp viewPosition) getCoordinates(maxX, maxY int) (int, int, int, int) {
+	var x0 = vp.x0.getCoordinate(maxX)
+	var y0 = vp.y0.getCoordinate(maxY)
+	var x1 = vp.x1.getCoordinate(maxX)
+	var y1 = vp.y1.getCoordinate(maxY)
+	return x0, y0, x1, y1
+}
 
 func layout(g *gocui.Gui) error {
 	var views = []string{treeView, textView, pathView}
 	maxX, maxY := g.Size()
 	for _, view := range views {
 		x0, y0, x1, y1 := viewPositions[view].getCoordinates(maxX, maxY)
-		if v, err := g.SetView(view, x0, y0, x1, y1); err != nil {
-			v.SelFgColor = gocui.ColorBlack
-			v.SelBgColor = gocui.ColorGreen
-
-			v.Title = " " + view + " "
-			if err != gocui.ErrUnknownView {
+		if v, err := g.SetView(view, x0, y0, x1, y1, 0); err != nil {
+			if !errors.Is(err, gocui.ErrUnknownView) {
 				return err
-
 			}
+			v.SelFgColor = gocui.NewRGBColor(12, 12, 12)
+			v.SelBgColor = gocui.NewRGBColor(19, 161, 14)
+			v.Title = " " + view + " "
 			if v.Name() == treeView {
 				v.Highlight = true
-				drawTree(g, v, tree)
-				// v.Autoscroll = true
+				drawTree(g, tree)
 			}
 			if v.Name() == textView {
-				drawJSON(g, v)
+				drawJSON(g)
 			}
 
 		}
@@ -185,12 +186,11 @@ func layout(g *gocui.Gui) error {
 		for _, line := range strings.Split(helpMessage, "\n") {
 			width = int(math.Max(float64(width), float64(len(line)+2)))
 		}
-		if v, err := g.SetView(helpView, maxX/2-width/2, maxY/2-height/2, maxX/2+width/2, maxY/2+height/2); err != nil {
-			if err != gocui.ErrUnknownView {
+		if v, err := g.SetView(helpView, maxX/2-width/2, maxY/2-height/2, maxX/2+width/2, maxY/2+height/2, 0); err != nil {
+			if !errors.Is(err, gocui.ErrUnknownView) {
 				return err
-
 			}
-			fmt.Fprintln(v, helpMessage)
+			fmt.Fprint(v, helpMessage)
 
 		}
 	} else {
@@ -203,7 +203,7 @@ func layout(g *gocui.Gui) error {
 	return nil
 
 }
-func getPath(g *gocui.Gui, v *gocui.View) string {
+func getPath(g *gocui.Gui) string {
 	p := findTreePosition(g)
 	for i, s := range p {
 		transformed := s
@@ -215,17 +215,17 @@ func getPath(g *gocui.Gui, v *gocui.View) string {
 	return strings.Join(p, "")
 }
 
-func drawPath(g *gocui.Gui, v *gocui.View) error {
+func drawPath(g *gocui.Gui) error {
 	pv, err := g.View(pathView)
 	if err != nil {
 		log.Fatal("failed to get pathView", err)
 	}
-	p := getPath(g, v)
+	p := getPath(g)
 	pv.Clear()
-	fmt.Fprintf(pv, p)
+	fmt.Fprint(pv, p)
 	return nil
 }
-func drawJSON(g *gocui.Gui, v *gocui.View) error {
+func drawJSON(g *gocui.Gui) error {
 	dv, err := g.View(textView)
 	if err != nil {
 		log.Fatal("failed to get textView", err)
@@ -234,7 +234,7 @@ func drawJSON(g *gocui.Gui, v *gocui.View) error {
 	treeTodraw := tree.find(p)
 	if treeTodraw != nil {
 		dv.Clear()
-		fmt.Fprintf(dv, treeTodraw.String(2, 0))
+		fmt.Fprint(dv, treeTodraw.String(2, 0))
 	}
 	return nil
 }
@@ -275,14 +275,12 @@ func findTreePosition(g *gocui.Gui) treePosition {
 	}
 	path := treePosition{}
 	ci := -1
-	_, yOffset := v.Origin()
-	_, yCurrent := v.Cursor()
-	y := yOffset + yCurrent
+	_, y := v.Cursor()
 	s := v.Buffer()
 	for cy := y; cy >= 0; cy-- {
 		line := getLine(s, cy)
 		for _, pattern := range cleanPatterns {
-			line = strings.Replace(line, pattern, "", -1)
+			line = strings.ReplaceAll(line, pattern, "")
 		}
 
 		if count := countIndex(line); count < ci || ci == -1 {
@@ -298,46 +296,49 @@ func findTreePosition(g *gocui.Gui) treePosition {
 	return path[1:]
 }
 
-// This is a workaround for not having a Buffer
-// function in gocui
-func bufferLen(v *gocui.View) int {
-	s := v.Buffer()
-	return len(strings.Split(s, "\n")) - 1
-}
-
-func drawTree(g *gocui.Gui, v *gocui.View, tree treeNode) error {
+func drawTree(g *gocui.Gui, tree treeNode) error {
 	tv, err := g.View(treeView)
 	if err != nil {
 		log.Fatal("failed to get treeView", err)
 	}
+
+	cx, cy := tv.Cursor()
+	ox, oy := tv.Origin()
 	tv.Clear()
 	tree.draw(tv, 2, 0)
-	maxY := bufferLen(tv)
-	cx, cy := tv.Cursor()
-	lastLine := maxY - 2
+
+	lastLine := tv.LinesHeight() - 2
 	if cy > lastLine {
-		tv.SetCursor(cx, lastLine)
-		tv.SetOrigin(0, 0)
+		cy = lastLine
 	}
+
+	_, height := tv.Size()
+	if maxOrigin := max(lastLine-height+1, 0); oy > maxOrigin {
+		oy = maxOrigin
+	}
+	tv.SetOrigin(ox, oy)
+	tv.SetCursor(cx, cy)
+
+	tv.MoveCursor(0, 0)
 
 	return nil
 }
 
 func expandAll(g *gocui.Gui, v *gocui.View) error {
 	tree.expandAll()
-	return drawTree(g, v, tree)
+	return drawTree(g, tree)
 }
 
 func collapseAll(g *gocui.Gui, v *gocui.View) error {
 	tree.collapseAll()
-	return drawTree(g, v, tree)
+	return drawTree(g, tree)
 }
 
 func toggleExpand(g *gocui.Gui, v *gocui.View) error {
 	p := findTreePosition(g)
 	subTree := tree.find(p)
 	subTree.toggleExpanded()
-	return drawTree(g, v, tree)
+	return drawTree(g, tree)
 }
 
 func cursorMovement(d int) func(g *gocui.Gui, v *gocui.View) error {
@@ -349,9 +350,9 @@ func cursorMovement(d int) func(g *gocui.Gui, v *gocui.View) error {
 		distance := int(math.Abs(float64(d)))
 		for ; distance > 0; distance-- {
 			if lineBelow(v, distance*dir) {
-				v.MoveCursor(0, distance*dir, false)
-				drawJSON(g, v)
-				drawPath(g, v)
+				v.MoveCursor(0, distance*dir)
+				drawJSON(g)
+				drawPath(g)
 				return nil
 			}
 		}

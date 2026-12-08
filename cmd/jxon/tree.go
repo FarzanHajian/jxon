@@ -1,12 +1,15 @@
+// Copyright 2018 Máté Gulyás
+// Modified 2026 by Farzan Hajian (jxon project).
+//
+// Licensed under the Apache License, Version 2.0.
+// See LICENSE.txt in the project root.
+
 package main
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/ioutil"
-	"log"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -26,7 +29,7 @@ func (t treePosition) empty() bool {
 }
 func (t treePosition) shift() treePosition {
 	newLength := len(t) - 1
-	newPosition := make([]string, newLength, newLength)
+	newPosition := make([]string, newLength)
 	for i := 0; i < newLength; i++ {
 		newPosition[i] = t[i+1]
 	}
@@ -60,13 +63,6 @@ func (n *baseTreeNode) isExpanded() bool {
 
 func (n *baseTreeNode) toggleExpanded() {
 	n.expanded = !n.expanded
-}
-
-func (n baseTreeNode) expIcon() string {
-	if n.expanded {
-		return "[+]"
-	}
-	return "[-]"
 }
 
 type complexNode struct {
@@ -325,12 +321,9 @@ func (n stringNode) String(_, _ int) string {
 
 func (n stringNode) search(query string) (treeNode, error) {
 	return nil, nil
-
 }
 func (n stringNode) draw(writer io.Writer, padding, lvl int) error {
-	//fmt.Fprintf(writer, "%s%q\n", strings.Repeat(" ", padding+padding*lvl), n.data)
 	return nil
-
 }
 func (n stringNode) filter(query query) bool {
 	return true
@@ -360,11 +353,9 @@ func (n boolNode) String(_, _ int) string {
 
 func (n boolNode) search(query string) (treeNode, error) {
 	return nil, nil
-
 }
 func (n boolNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
-
 }
 func (n boolNode) filter(query query) bool {
 	return true
@@ -393,7 +384,6 @@ func (n nilNode) String(_, _ int) string {
 
 func (n nilNode) search(query string) (treeNode, error) {
 	return nil, nil
-
 }
 func (n nilNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
@@ -460,15 +450,14 @@ func newTree(y interface{}) (treeNode, error) {
 
 func fromBytes(b []byte) (treeNode, error) {
 	var y interface{}
-	err := json.Unmarshal(b, &y)
-	if err != nil {
-		log.Fatal("failed to marshal raw json: ", err)
+	if err := json.Unmarshal(b, &y); err != nil {
+		return nil, fmt.Errorf("failed to parse JSON: %w", err)
 	}
 	return newTree(y)
 }
 
 func fromReader(r io.Reader) (treeNode, error) {
-	b, err := ioutil.ReadAll(os.Stdin)
+	b, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
 	}
