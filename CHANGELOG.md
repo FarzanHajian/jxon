@@ -1,3 +1,8 @@
+## 0.1.1 - 2026-12-08
+ - add the linux/arm64 and darwin/arm64 builds to the release
+ - fix the logo and the demo GIF not showing in the README packed in the release archives
+ - add Claude Code settings for working on the project: a hook and a skill that add the license header to new Go files, and rules that stop Claude Code from creating branches, committing and merging
+
 ## 0.1.0 - 2026-12-04
  - forked from [gulyasm/jsonui](https://github.com/gulyasm/jsonui)
  - rename the project to jxon

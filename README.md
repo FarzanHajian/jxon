@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-256.png" alt="jxon logo" width="160"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/FarzanHajian/jxon/master/assets/logo-256.png" alt="jxon logo" width="160"></p>
 
 # jxon
 [![CI](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml)
@@ -6,7 +6,7 @@
 
 `jxon` is an interactive JSON explorer in your command line. Pipe any JSON into `jxon` to explore it as a collapsible tree, and see the JSON and the access path of each element.
 
-![](assets/jxon.gif)
+![](https://raw.githubusercontent.com/FarzanHajian/jxon/master/assets/jxon.gif)
 
 ## Install
 Requires Go 1.26 or newer:
