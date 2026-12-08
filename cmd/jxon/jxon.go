@@ -10,9 +10,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math"
 	"os"
+	"runtime"
 	"strings"
 
 	"github.com/awesome-gocui/gocui"
@@ -74,7 +76,14 @@ h/?          ═  Toggle help message
 var tree treeNode
 
 func main() {
+	log.SetFlags(0)
+
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	flag.Usage = func() {
+		fmt.Fprintln(os.Stderr, "Usage: jxon [--version] [file]")
+		fmt.Fprintln(os.Stderr, "  With no file, JSON is read from standard input.")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("jxon", version)
@@ -82,10 +91,17 @@ func main() {
 	}
 
 	var err error
-	tree, err = fromReader(os.Stdin)
+	r, err := openInput(flag.Args())
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "jxon:", err, "\n")
+		flag.Usage()
+		os.Exit(2)
+	}
+	tree, err = fromReader(r)
 	if err != nil {
 		log.Fatalln(err)
 	}
+
 	g, err := gocui.NewGui(gocui.OutputTrue, false)
 	if err != nil {
 		log.Panicln(err)
@@ -143,6 +159,23 @@ func main() {
 	if err := g.MainLoop(); err != nil && !errors.Is(err, gocui.ErrQuit) {
 		log.Panicln(err)
 	}
+}
+
+func openInput(args []string) (io.ReadCloser, error) {
+	if len(args) > 1 {
+		return nil, errors.New("too many arguments")
+	}
+	if len(args) == 1 {
+		return os.Open(args[0])
+	}
+	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+		eof := "Ctrl+D"
+		if runtime.GOOS == "windows" {
+			eof = "F6 then Enter"
+		}
+		fmt.Fprintf(os.Stderr, "( jxon is reading JSON from the keyboard; press %s to finish (Ctrl+C to quit) )\n", eof)
+	}
+	return io.NopCloser(os.Stdin), nil
 }
 
 func (p position) getCoordinate(max int) int {
