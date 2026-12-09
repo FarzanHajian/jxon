@@ -47,6 +47,9 @@ Move up 15 lines
 #### `h` / `?`
 Toggle help view
 
+#### `Esc`
+Close help view
+
 #### `e` / `Enter`
 Toggle node (expand or collapse)
 

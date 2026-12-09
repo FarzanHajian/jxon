@@ -75,6 +75,7 @@ E            ═  Expand all nodes
 C            ═  Collapse all nodes
 q/ctrl+c     ═  Exit
 h/?          ═  Toggle help message
+Esc          ═  Close help message
 `
 
 var tree treeNode
@@ -170,6 +171,9 @@ func main() {
 		log.Panicln(err)
 	}
 	if err := g.SetKeybinding("", '?', gocui.ModNone, toggleHelp); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding("", gocui.KeyEsc, gocui.ModNone, closeHelp); err != nil {
 		log.Panicln(err)
 	}
 	if err := g.MainLoop(); err != nil && !errors.Is(err, gocui.ErrQuit) {
@@ -440,6 +444,11 @@ func cursorMovement(d int) func(g *gocui.Gui, v *gocui.View) error {
 }
 func toggleHelp(g *gocui.Gui, v *gocui.View) error {
 	helpWindowToggle = !helpWindowToggle
+	return nil
+}
+
+func closeHelp(g *gocui.Gui, v *gocui.View) error {
+	helpWindowToggle = false
 	return nil
 }
 
