@@ -78,7 +78,6 @@ func TestEmpty2(t *testing.T) {
 	}
 }
 
-// TODO(gulyasm): nicer fail messages
 func TestShift(t *testing.T) {
 	var tp treePosition = []string{"alma", "barack", "banan"}
 	expected := treePosition([]string{"barack", "banan"})

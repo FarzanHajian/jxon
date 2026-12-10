@@ -22,10 +22,11 @@ import (
 )
 
 const (
-	treeView = "tree"
-	textView = "text"
-	pathView = "path"
-	helpView = "help"
+	treeView   = "tree"
+	textView   = "text"
+	pathView   = "path"
+	helpView   = "help"
+	searchView = "search"
 )
 
 type position struct {
@@ -38,6 +39,18 @@ type viewPosition struct {
 }
 
 var helpWindowToggle = false
+
+// Filter state. While filterActive, tree holds the filtered sub-document and
+// originalTree the full document it was filtered from.
+var (
+	searchOpen   bool
+	filterActive bool
+	filterTerm   string
+	filterLabel  string // what the active filter matched: filter, keys or values
+	originalTree treeNode
+	searchKeys   = true // what the next search matches; Tab cycles it
+	searchValues = true
+)
 
 var viewPositions = map[string]viewPosition{
 	treeView: {
@@ -73,9 +86,10 @@ ArrowRight   ═  Expand node
 ArrowLeft    ═  Collapse node
 E            ═  Expand all nodes
 C            ═  Collapse all nodes
+/            ═  Filter by key/value (Tab: switch)
 q/ctrl+c     ═  Exit
 h/?          ═  Toggle help message
-Esc          ═  Close help message
+Esc          ═  Close help / clear filter
 `
 
 var tree treeNode
@@ -173,7 +187,19 @@ func main() {
 	if err := g.SetKeybinding("", '?', gocui.ModNone, toggleHelp); err != nil {
 		log.Panicln(err)
 	}
-	if err := g.SetKeybinding("", gocui.KeyEsc, gocui.ModNone, closeHelp); err != nil {
+	if err := g.SetKeybinding("", gocui.KeyEsc, gocui.ModNone, escape); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(treeView, '/', gocui.ModNone, openSearch); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(searchView, gocui.KeyTab, gocui.ModNone, cycleSearchMode); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(searchView, gocui.KeyEnter, gocui.ModNone, submitSearch); err != nil {
+		log.Panicln(err)
+	}
+	if err := g.SetKeybinding(searchView, gocui.KeyEsc, gocui.ModNone, cancelSearch); err != nil {
 		log.Panicln(err)
 	}
 	if err := g.MainLoop(); err != nil && !errors.Is(err, gocui.ErrQuit) {
@@ -249,7 +275,28 @@ func layout(g *gocui.Gui) error {
 	} else {
 		g.DeleteView(helpView)
 	}
-	_, err := g.SetCurrentView(treeView)
+	if searchOpen {
+		x0, x1 := maxX/4, maxX*3/4
+		y0 := maxY/2 - 1
+		if v, err := g.SetView(searchView, x0, y0, x1, y0+2, 0); err != nil {
+			if !errors.Is(err, gocui.ErrUnknownView) {
+				return err
+			}
+			v.Editable = true
+			v.Editor = gocui.EditorFunc(singleLineEditor)
+			v.Title = searchTitle()
+			fmt.Fprint(v, filterTerm)
+			v.SetCursor(len([]rune(filterTerm)), 0)
+		}
+	} else {
+		g.DeleteView(searchView)
+	}
+	g.Cursor = searchOpen
+	current := treeView
+	if searchOpen {
+		current = searchView
+	}
+	_, err := g.SetCurrentView(current)
 	if err != nil {
 		log.Fatal("failed to set current view: ", err)
 	}
@@ -391,6 +438,9 @@ func collapseAll(g *gocui.Gui, v *gocui.View) error {
 func expand(g *gocui.Gui, v *gocui.View) error {
 	p := findTreePosition(g)
 	subTree := tree.find(p)
+	if subTree == nil {
+		return nil
+	}
 	subTree.expand()
 	return drawTree(g, tree)
 }
@@ -398,6 +448,9 @@ func expand(g *gocui.Gui, v *gocui.View) error {
 func collapse(g *gocui.Gui, v *gocui.View) error {
 	p := findTreePosition(g)
 	subTree := tree.find(p)
+	if subTree == nil {
+		return nil
+	}
 	subTree.collapse()
 	return drawTree(g, tree)
 }
@@ -405,6 +458,9 @@ func collapse(g *gocui.Gui, v *gocui.View) error {
 func toggleExpand(g *gocui.Gui, v *gocui.View) error {
 	p := findTreePosition(g)
 	subTree := tree.find(p)
+	if subTree == nil {
+		return nil
+	}
 	subTree.toggleExpanded()
 	return drawTree(g, tree)
 }
@@ -447,9 +503,143 @@ func toggleHelp(g *gocui.Gui, v *gocui.View) error {
 	return nil
 }
 
-func closeHelp(g *gocui.Gui, v *gocui.View) error {
-	helpWindowToggle = false
+// escape closes the help popup if it is open, otherwise clears an active
+// filter. The search prompt has its own Esc binding (cancelSearch).
+func escape(g *gocui.Gui, v *gocui.View) error {
+	if helpWindowToggle {
+		helpWindowToggle = false
+		return nil
+	}
+	if filterActive {
+		clearFilter(g)
+	}
 	return nil
+}
+
+// singleLineEditor is gocui's default editor without the keys that would
+// move to or create another line.
+func singleLineEditor(v *gocui.View, key gocui.Key, ch rune, mod gocui.Modifier) {
+	switch key {
+	case gocui.KeyEnter, gocui.KeyArrowUp, gocui.KeyArrowDown:
+		return
+	}
+	gocui.DefaultEditor.Edit(v, key, ch, mod)
+}
+
+func searchTitle() string {
+	mark := func(on bool) string {
+		if on {
+			return "[x]"
+		}
+		return "[ ]"
+	}
+	return fmt.Sprintf(" search  %s keys  %s values  (Tab) ", mark(searchKeys), mark(searchValues))
+}
+
+func treeTitle() string {
+	if !filterActive {
+		return " " + treeView + " "
+	}
+	return fmt.Sprintf(" %s [%s: %q] ", treeView, filterLabel, filterTerm)
+}
+
+// searchLabel names what the current search mode matches, for the tree title.
+func searchLabel() string {
+	switch {
+	case searchKeys && !searchValues:
+		return "keys"
+	case !searchKeys && searchValues:
+		return "values"
+	}
+	return "filter"
+}
+
+func openSearch(g *gocui.Gui, v *gocui.View) error {
+	helpWindowToggle = false
+	searchOpen = true
+	return nil
+}
+
+// cycleSearchMode steps through keys+values, keys only and values only.
+func cycleSearchMode(g *gocui.Gui, v *gocui.View) error {
+	switch {
+	case searchKeys && searchValues:
+		searchValues = false
+	case searchKeys:
+		searchKeys, searchValues = false, true
+	default:
+		searchKeys = true
+	}
+	v.Title = searchTitle()
+	return nil
+}
+
+func cancelSearch(g *gocui.Gui, v *gocui.View) error {
+	searchOpen = false
+	return nil
+}
+
+func submitSearch(g *gocui.Gui, v *gocui.View) error {
+	term := strings.TrimSpace(v.Buffer())
+	searchOpen = false
+	if term == "" {
+		if filterActive {
+			clearFilter(g)
+		}
+		return nil
+	}
+	applyFilter(g, term)
+	return nil
+}
+
+// applyFilter replaces the shown tree with the part of the full document that
+// matches term. With no match, the view stays as it was.
+func applyFilter(g *gocui.Gui, term string) {
+	base := tree
+	if filterActive {
+		base = originalTree
+	}
+	result, ok := filterTree(base, term, searchKeys, searchValues)
+	if !ok {
+		if pv, err := g.View(pathView); err == nil {
+			pv.Clear()
+			fmt.Fprintf(pv, "no matches for %q", term)
+		}
+		return
+	}
+	if !filterActive {
+		originalTree = tree
+	}
+	result.expandAll()
+	tree = result
+	filterActive = true
+	filterTerm = term
+	filterLabel = searchLabel()
+	redrawFromTop(g)
+}
+
+// clearFilter shows the full document again.
+func clearFilter(g *gocui.Gui) {
+	tree = originalTree
+	originalTree = nil
+	filterActive = false
+	filterTerm = ""
+	redrawFromTop(g)
+}
+
+// redrawFromTop redraws every pane for a newly shown tree, with the cursor
+// back on the root line.
+func redrawFromTop(g *gocui.Gui) {
+	tv, err := g.View(treeView)
+	if err != nil {
+		log.Fatal("failed to get treeView", err)
+	}
+	tv.SetOrigin(0, 0)
+	tv.SetCursor(0, 0)
+	tv.Title = treeTitle()
+	drawTree(g, tree)
+	drawJSON(g)
+	drawPath(g)
 }
 
 func quit(g *gocui.Gui, v *gocui.View) error {

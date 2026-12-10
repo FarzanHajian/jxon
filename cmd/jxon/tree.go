@@ -30,22 +30,23 @@ func (t treePosition) empty() bool {
 func (t treePosition) shift() treePosition {
 	newLength := len(t) - 1
 	newPosition := make([]string, newLength)
-	for i := 0; i < newLength; i++ {
+	for i := range newLength {
 		newPosition[i] = t[i+1]
 	}
 	return newPosition
 }
 
-type query struct {
-	q string
-}
-
 type treeNode interface {
 	String(int, int) string
 	draw(io.Writer, int, int) error
-	filter(query query) bool
+	// filter returns a pruned copy of the node that keeps only the matches and
+	// the ancestors leading to them, and false when nothing under it matches.
+	// A key match keeps the key's whole value. term must be lowercase.
+	filter(term string, keys, values bool) (treeNode, bool)
+	// clone returns a deep copy, so changing the expanded state of a filtered
+	// tree never touches the tree it was filtered from.
+	clone() treeNode
 	find(treePosition) treeNode
-	search(query string) (treeNode, error)
 	isCollapsable() bool
 	toggleExpanded()
 	collapseAll()
@@ -53,6 +54,16 @@ type treeNode interface {
 	isExpanded() bool
 	expand()
 	collapse()
+}
+
+// filterTree filters root by term, ignoring case. See treeNode.filter.
+func filterTree(root treeNode, term string, keys, values bool) (treeNode, bool) {
+	return root.filter(strings.ToLower(term), keys, values)
+}
+
+// matchesValue reports whether a leaf's displayed text contains term.
+func matchesValue(text, term string, values bool) bool {
+	return values && strings.Contains(strings.ToLower(text), term)
 }
 
 type baseTreeNode struct {
@@ -95,17 +106,25 @@ func (n *complexNode) expandAll() {
 func (n complexNode) isCollapsable() bool {
 	return true
 }
-func (n complexNode) search(query string) (treeNode, error) {
-	filteredNode := &complexNode{
-		baseTreeNode{true},
-		map[string]treeNode{},
-	}
+func (n complexNode) filter(term string, keys, values bool) (treeNode, bool) {
+	kept := map[string]treeNode{}
 	for key, value := range n.data {
-		if key == query {
-			filteredNode.data[key] = value
+		if keys && strings.Contains(strings.ToLower(key), term) {
+			kept[key] = value.clone()
+			continue
+		}
+		if filtered, ok := value.filter(term, keys, values); ok {
+			kept[key] = filtered
 		}
 	}
-	return filteredNode, nil
+	return &complexNode{baseTreeNode{true}, kept}, len(kept) > 0
+}
+func (n complexNode) clone() treeNode {
+	data := make(map[string]treeNode, len(n.data))
+	for key, value := range n.data {
+		data[key] = value.clone()
+	}
+	return &complexNode{n.baseTreeNode, data}
 }
 func (n complexNode) find(tp treePosition) treeNode {
 	if tp.empty() {
@@ -179,14 +198,14 @@ func (n complexNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
 
 }
-func (n complexNode) filter(query query) bool {
-	return true
-
-}
 
 type listNode struct {
 	baseTreeNode
 	data []treeNode
+	// indices holds each element's index in the unfiltered array, so a
+	// filtered array is still drawn and found by its original indices.
+	// nil means the elements are at indices 0..len(data)-1.
+	indices []int
 }
 
 func (n *listNode) collapseAll() {
@@ -205,23 +224,58 @@ func (n listNode) isCollapsable() bool {
 	return true
 }
 
-func (n listNode) search(query string) (treeNode, error) {
-	return nil, nil
+// index returns the original array index of the element at position i.
+func (n listNode) index(i int) int {
+	if n.indices == nil {
+		return i
+	}
+	return n.indices[i]
+}
 
+func (n listNode) filter(term string, keys, values bool) (treeNode, bool) {
+	result := &listNode{baseTreeNode: baseTreeNode{true}}
+	for i, value := range n.data {
+		if filtered, ok := value.filter(term, keys, values); ok {
+			result.data = append(result.data, filtered)
+			result.indices = append(result.indices, n.index(i))
+		}
+	}
+	return result, len(result.data) > 0
+}
+func (n listNode) clone() treeNode {
+	data := make([]treeNode, len(n.data))
+	for i, value := range n.data {
+		data[i] = value.clone()
+	}
+	var indices []int
+	if n.indices != nil {
+		indices = append([]int(nil), n.indices...)
+	}
+	return &listNode{n.baseTreeNode, data, indices}
 }
 func (n listNode) find(tp treePosition) treeNode {
 	if tp.empty() {
 		return &n
 	}
-	i, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(tp[0], "["), "]"))
+	idx, err := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(tp[0], "["), "]"))
 	if err != nil {
+		return nil
+	}
+	pos := -1
+	for i := range n.data {
+		if n.index(i) == idx {
+			pos = i
+			break
+		}
+	}
+	if pos < 0 {
 		return nil
 	}
 	newTp := tp.shift()
 	if newTp.empty() {
-		return n.data[i]
+		return n.data[pos]
 	}
-	return n.data[i].find(newTp)
+	return n.data[pos].find(newTp)
 }
 
 func (n listNode) stringChildren(padding, lvl int) string {
@@ -260,7 +314,7 @@ func (n listNode) draw(writer io.Writer, padding, lvl int) error {
 			"%s%s [%d]%s\n",
 			strings.Repeat("│  ", lvl),
 			char,
-			i,
+			n.index(i),
 			expendedCharacter,
 		)
 		if value.isExpanded() {
@@ -268,10 +322,6 @@ func (n listNode) draw(writer io.Writer, padding, lvl int) error {
 		}
 	}
 	return nil
-
-}
-func (n listNode) filter(query query) bool {
-	return true
 
 }
 
@@ -287,9 +337,6 @@ func (n *floatNode) expandAll() {
 func (n floatNode) isCollapsable() bool {
 	return false
 }
-func (n floatNode) search(query string) (treeNode, error) {
-	return nil, nil
-}
 func (n floatNode) find(tp treePosition) treeNode {
 	return nil
 
@@ -303,8 +350,11 @@ func (n floatNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
 
 }
-func (n floatNode) filter(query query) bool {
-	return true
+func (n floatNode) filter(term string, keys, values bool) (treeNode, bool) {
+	return n.clone(), matchesValue(n.String(0, 0), term, values)
+}
+func (n floatNode) clone() treeNode {
+	return &n
 }
 
 type stringNode struct {
@@ -329,14 +379,14 @@ func (n stringNode) String(_, _ int) string {
 	return fmt.Sprintf("%q", n.data)
 }
 
-func (n stringNode) search(query string) (treeNode, error) {
-	return nil, nil
-}
 func (n stringNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
 }
-func (n stringNode) filter(query query) bool {
-	return true
+func (n stringNode) filter(term string, keys, values bool) (treeNode, bool) {
+	return n.clone(), matchesValue(n.data, term, values)
+}
+func (n stringNode) clone() treeNode {
+	return &n
 }
 
 type boolNode struct {
@@ -361,14 +411,14 @@ func (n boolNode) String(_, _ int) string {
 	return fmt.Sprintf("%t", n.data)
 }
 
-func (n boolNode) search(query string) (treeNode, error) {
-	return nil, nil
-}
 func (n boolNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
 }
-func (n boolNode) filter(query query) bool {
-	return true
+func (n boolNode) filter(term string, keys, values bool) (treeNode, bool) {
+	return n.clone(), matchesValue(n.String(0, 0), term, values)
+}
+func (n boolNode) clone() treeNode {
+	return &n
 }
 
 type nilNode struct {
@@ -392,15 +442,15 @@ func (n nilNode) String(_, _ int) string {
 	return "null"
 }
 
-func (n nilNode) search(query string) (treeNode, error) {
-	return nil, nil
-}
 func (n nilNode) draw(writer io.Writer, padding, lvl int) error {
 	return nil
 
 }
-func (n nilNode) filter(query query) bool {
-	return true
+func (n nilNode) filter(term string, keys, values bool) (treeNode, bool) {
+	return n.clone(), matchesValue(n.String(0, 0), term, values)
+}
+func (n nilNode) clone() treeNode {
+	return &n
 }
 func newTree(y interface{}) (treeNode, error) {
 	var tree treeNode
@@ -447,8 +497,8 @@ func newTree(y interface{}) (treeNode, error) {
 			data = append(data, listItem)
 		}
 		tree = &listNode{
-			baseTreeNode{true},
-			data,
+			baseTreeNode: baseTreeNode{true},
+			data:         data,
 		}
 	default:
 		tree = &stringNode{baseTreeNode{true}, "TODO"}

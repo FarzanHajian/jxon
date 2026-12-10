@@ -48,7 +48,7 @@ Move up 15 lines
 Toggle help view
 
 #### `Esc`
-Close help view
+Close help view, or clear the filter
 
 #### `e` / `Enter`
 Toggle node (expand or collapse)
@@ -67,6 +67,12 @@ Expand all nodes
 
 #### `C`
 Collapse all nodes
+
+#### `/`
+Filter the document by a search term. Only the matches and the path to them stay, as if that sub-document had been loaded; array items keep their original indices. Matching ignores case, and a matching key keeps its whole value. In the search prompt:
+- `Tab` switches between matching keys and values, keys only, and values only
+- `Enter` applies the filter (an empty term clears it)
+- `Esc` cancels
 
 #### `q` / `Ctrl+C`
 Quit jxon
