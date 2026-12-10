@@ -74,23 +74,23 @@ var viewPositions = map[string]viewPosition{
 }
 
 const helpMessage = `
-jxon - Help
-----------------------------------------------
-j/ArrowDown  ═  Move a line down
-k/ArrowUp    ═  Move a line up
-J/PageDown   ═  Move 15 lines down
-K/PageUp     ═  Move 15 lines up
-e/ENTER      ═  Toggle expand/collapse node
-SPACE        ═  Copy node JSON to clipboard
-ArrowRight   ═  Expand node
-ArrowLeft    ═  Collapse node
-E            ═  Expand all nodes
-C            ═  Collapse all nodes
-/            ═  Filter by key/value (Tab: switch)
-q/ctrl+c     ═  Exit
-h/?          ═  Toggle help message
-Esc          ═  Close help / clear filter
-`
+ jxon - Help
+ ---------------------------------------------------
+ j/ArrowDown  ═  Move a line down
+ k/ArrowUp    ═  Move a line up
+ J/PageDown   ═  Move 15 lines down
+ K/PageUp     ═  Move 15 lines up
+ e/ENTER      ═  Toggle expand/collapse node
+ SPACE        ═  Copy node JSON to clipboard
+ ArrowRight   ═  Expand node
+ ArrowLeft    ═  Collapse node
+ E            ═  Expand all nodes
+ C            ═  Collapse all nodes
+ /            ═  Filter by key/value (Tab: switch)
+ q/ctrl+c     ═  Exit
+ h/?          ═  Toggle help message
+ Esc          ═  Close help / clear filter
+ `
 
 var tree treeNode
 
@@ -247,7 +247,7 @@ func layout(g *gocui.Gui) error {
 				return err
 			}
 			v.SelFgColor = gocui.NewRGBColor(12, 12, 12)
-			v.SelBgColor = gocui.NewRGBColor(19, 161, 14)
+			v.SelBgColor = gocui.NewRGBColor(60, 179, 113)
 			v.Title = " " + view + " "
 			if v.Name() == treeView {
 				v.Highlight = true

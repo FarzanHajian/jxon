@@ -9,4 +9,4 @@ package main
 // The release workflow (.github/workflows/ci.yml) reads it and, when no tag
 // v<version> exists yet, tags the commit and publishes a GitHub Release.
 // Bump it to cut a new release.
-const version = "0.1.1"
+const version = "0.2.0"
