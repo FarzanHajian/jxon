@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/logo-256.png" alt="jxon logo" width="160"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/FarzanHajian/jxon/master/assets/logo-256.png" alt="jxon logo" width="160"></p>
 
 # jxon
 [![CI](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml)
@@ -6,7 +6,7 @@
 
 `jxon` is an interactive JSON explorer in your command line. Pipe any JSON into `jxon` to explore it as a collapsible tree, and see the JSON and the access path of each element.
 
-![](assets/jxon.gif)
+![](https://raw.githubusercontent.com/FarzanHajian/jxon/master/assets/jxon.gif)
 
 ## Install
 Requires Go 1.26 or newer:
@@ -47,14 +47,32 @@ Move up 15 lines
 #### `h` / `?`
 Toggle help view
 
-#### `e`
+#### `Esc`
+Close help view, or clear the filter
+
+#### `e` / `Enter`
 Toggle node (expand or collapse)
+
+#### `ArrowRight`
+Expand node
+
+#### `ArrowLeft`
+Collapse node
+
+#### `Space`
+Copy the selected node's JSON to the clipboard (on Linux this needs `xclip`, `xsel` or `wl-clipboard`)
 
 #### `E`
 Expand all nodes
 
 #### `C`
 Collapse all nodes
+
+#### `/`
+Filter the document by a search term. Only the matches and the path to them stay, as if that sub-document had been loaded; array items keep their original indices. Matching ignores case, and a matching key keeps its whole value. In the search prompt:
+- `Tab` switches between matching keys and values, keys only, and values only
+- `Enter` applies the filter (an empty term clears it)
+- `Esc` cancels
 
 #### `q` / `Ctrl+C`
 Quit jxon
