@@ -2,15 +2,15 @@
 name: license-header
 description: Add the project's Apache 2.0 license header to source files that don't have one yet, such as Go files the user created by hand. Use when the user asks to add or check license headers on given files, a folder, or the whole project.
 argument-hint: "[file or folder ...] (default: the whole project)"
-allowed-tools: Bash(pwsh -NoProfile -File .claude/hooks/license-header.ps1 *)
+allowed-tools: Bash(bash .claude/hooks/license-header.sh *)
 ---
 
 Add the Apache 2.0 license header to the files in `$ARGUMENTS`. If no paths were given, use `.` (the whole project).
 
-Run the shared script, which the Write hook also uses, so the header text lives in one place:
+Run the shared script, which the Write hook in `.claude/settings.json` also uses, so the header text lives in one place. It's a bash script, so it runs the same on Linux, macOS and Windows (Git Bash):
 
 ```
-pwsh -NoProfile -File .claude/hooks/license-header.ps1 <paths...>
+bash .claude/hooks/license-header.sh <paths...>
 ```
 
 - Paths can be files or folders; folders are searched recursively (skipping `.git` and `vendor`).
