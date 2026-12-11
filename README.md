@@ -4,7 +4,7 @@
 [![CI](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/FarzanHajian/jxon/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/FarzanHajian/jxon)](https://github.com/FarzanHajian/jxon/releases/latest)
 
-`jxon` is an interactive JSON explorer in your command line. Pipe any JSON into `jxon` to explore it as a collapsible tree, and see the JSON and the access path of each element.
+`jxon` is an interactive JSON explorer in your command line. Open a JSON file with `jxon`, or pipe any JSON into it, to explore it as a collapsible tree, and see the JSON and the access path of each element.
 
 ![](https://raw.githubusercontent.com/FarzanHajian/jxon/master/assets/jxon.gif)
 
@@ -19,11 +19,18 @@ This installs the `jxon` binary into `$(go env GOPATH)/bin`. Make sure that dire
 [Binary releases are available](https://github.com/FarzanHajian/jxon/releases) for Linux, macOS and Windows.
 
 ## Usage
-Pipe JSON into `jxon` through standard input:
+Open a JSON file by passing its path:
+```
+jxon big.json
+```
+
+Or, with no file argument, pipe JSON into `jxon` through standard input:
 ```
 cat big.json | jxon
 jxon < big.json
+curl -s https://api.example.com/items | jxon
 ```
+If you run `jxon` with no file and nothing piped in, it reads JSON typed on the keyboard until you end the input (`Ctrl+D`, or `F6` then `Enter` on Windows).
 
 Print the version:
 ```
