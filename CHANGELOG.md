@@ -1,3 +1,6 @@
+## 0.2.1 - TBD
+ - CI re-runs the tests only on Linux after merging to master, so releases don't wait for macOS runners
+
 ## 0.2.0 - 2026-12-10
  - open a JSON file given as an argument (`jxon data.json`); with no argument, JSON is still read from standard input
  - search and filter: show only the nodes whose keys and/or values match a search term
