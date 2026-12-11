@@ -1,4 +1,5 @@
 ## 0.2.1 - TBD
+ - the help view shows jxon's version and a link to the project's GitHub page
  - CI re-runs the tests only on Linux after merging to master, so releases don't wait for macOS runners
 
 ## 0.2.0 - 2026-12-10

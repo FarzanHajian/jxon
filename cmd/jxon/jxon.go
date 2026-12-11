@@ -74,7 +74,7 @@ var viewPositions = map[string]viewPosition{
 }
 
 const helpMessage = `
- jxon - Help
+                    jxon - ` + version + `
  ---------------------------------------------------
  j/ArrowDown  ═  Move a line down
  k/ArrowUp    ═  Move a line up
@@ -90,6 +90,8 @@ const helpMessage = `
  q/ctrl+c     ═  Exit
  h/?          ═  Toggle help message
  Esc          ═  Close help / clear filter
+ ---------------------------------------------------
+         https://github.com/FarzanHajian/jxon
  `
 
 var tree treeNode
