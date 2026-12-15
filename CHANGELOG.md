@@ -1,4 +1,5 @@
 ## 0.2.1 - TBD
+ - read JSON from the clipboard: `jxon -c` / `jxon --clipboard` at startup, or `p` inside jxon to replace the document (errors show in a popup that `Esc` closes)
  - the help view shows jxon's version and a link to the project's GitHub page
  - CI re-runs the tests only on Linux after merging to master, so releases don't wait for macOS runners
 

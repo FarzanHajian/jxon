@@ -32,6 +32,13 @@ curl -s https://api.example.com/items | jxon
 ```
 If you run `jxon` with no file and nothing piped in, it reads JSON typed on the keyboard until you end the input (`Ctrl+D`, or `F6` then `Enter` on Windows).
 
+Or read the JSON from the clipboard:
+```
+jxon -c
+jxon --clipboard
+```
+`-c` can't be combined with a file argument or piped input. On Linux, reading the clipboard needs `xclip`, `xsel` or `wl-clipboard` (install it with your package manager), and it doesn't work over SSH. Inside jxon, `p` loads the clipboard too (see [Keys](#keys)).
+
 Print the version:
 ```
 jxon --version
@@ -55,7 +62,7 @@ Move up 15 lines
 Toggle help view
 
 #### `Esc`
-Close help view, or clear the filter
+Close the error popup or the help view, or clear the filter
 
 #### `e` / `Enter`
 Toggle node (expand or collapse)
@@ -68,6 +75,9 @@ Collapse node
 
 #### `Space`
 Copy the selected node's JSON to the clipboard (on Linux this needs `xclip`, `xsel` or `wl-clipboard`)
+
+#### `p`
+Replace the document with the JSON on the clipboard (on Linux this needs `xclip`, `xsel` or `wl-clipboard`). It clears any filter. If the clipboard is empty or doesn't hold valid JSON, an error popup appears (close it with `Esc`) and the current document stays. With `Space`, this opens the selected node as a document of its own, with paths relative to that node.
 
 #### `E`
 Expand all nodes

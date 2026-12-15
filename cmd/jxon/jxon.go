@@ -22,11 +22,12 @@ import (
 )
 
 const (
-	treeView   = "tree"
-	textView   = "text"
-	pathView   = "path"
-	helpView   = "help"
-	searchView = "search"
+	treeView    = "tree"
+	textView    = "text"
+	pathView    = "path"
+	helpView    = "help"
+	searchView  = "search"
+	messageView = "message"
 )
 
 type position struct {
@@ -39,6 +40,9 @@ type viewPosition struct {
 }
 
 var helpWindowToggle = false
+
+// messageText, when not empty, is shown in an error popup that Esc closes.
+var messageText string
 
 // Filter state. While filterActive, tree holds the filtered sub-document and
 // originalTree the full document it was filtered from.
@@ -82,6 +86,7 @@ const helpMessage = `
  K/PageUp     ═  Move 15 lines up
  e/ENTER      ═  Toggle expand/collapse node
  SPACE        ═  Copy node JSON to clipboard
+ p            ═  Paste JSON from clipboard
  ArrowRight   ═  Expand node
  ArrowLeft    ═  Collapse node
  E            ═  Expand all nodes
@@ -89,7 +94,7 @@ const helpMessage = `
  /            ═  Filter by key/value (Tab: switch)
  q/ctrl+c     ═  Exit
  h/?          ═  Toggle help message
- Esc          ═  Close help / clear filter
+ Esc          ═  Close popup / clear filter
  ---------------------------------------------------
          https://github.com/FarzanHajian/jxon
  `
@@ -100,9 +105,13 @@ func main() {
 	log.SetFlags(0)
 
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	var fromClipboard bool
+	flag.BoolVar(&fromClipboard, "c", false, "read JSON from the clipboard")
+	flag.BoolVar(&fromClipboard, "clipboard", false, "read JSON from the clipboard")
 	flag.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: jxon [--version] [file]")
+		fmt.Fprintln(os.Stderr, "Usage: jxon [--version] [-c | file]")
 		fmt.Fprintln(os.Stderr, "  With no file, JSON is read from standard input.")
+		fmt.Fprintln(os.Stderr, "  With -c/--clipboard, JSON is read from the clipboard.")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
@@ -112,13 +121,22 @@ func main() {
 	}
 
 	var err error
-	r, err := openInput(flag.Args())
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "jxon: %v\n\n", err)
-		flag.Usage()
-		os.Exit(2)
+	if fromClipboard {
+		var stdin os.FileInfo
+		if fi, statErr := os.Stdin.Stat(); statErr == nil {
+			stdin = fi
+		}
+		if err := clipboardConflict(flag.Args(), stdin); err != nil {
+			usageError(err)
+		}
+		tree, err = treeFromClipboard()
+	} else {
+		r, openErr := openInput(flag.Args())
+		if openErr != nil {
+			usageError(openErr)
+		}
+		tree, err = fromReader(r)
 	}
-	tree, err = fromReader(r)
 	if err != nil {
 		log.Fatalln(err)
 	}
@@ -171,6 +189,9 @@ func main() {
 	if err := g.SetKeybinding(treeView, gocui.KeySpace, gocui.ModNone, copyNode); err != nil {
 		log.Panicln(err)
 	}
+	if err := g.SetKeybinding(treeView, 'p', gocui.ModNone, pasteDocument); err != nil {
+		log.Panicln(err)
+	}
 	if err := g.SetKeybinding(treeView, 'E', gocui.ModNone, expandAll); err != nil {
 		log.Panicln(err)
 	}
@@ -207,6 +228,13 @@ func main() {
 	if err := g.MainLoop(); err != nil && !errors.Is(err, gocui.ErrQuit) {
 		log.Panicln(err)
 	}
+}
+
+// usageError prints err and the usage text, then exits with status 2.
+func usageError(err error) {
+	fmt.Fprintf(os.Stderr, "jxon: %v\n\n", err)
+	flag.Usage()
+	os.Exit(2)
 }
 
 func openInput(args []string) (io.ReadCloser, error) {
@@ -293,9 +321,29 @@ func layout(g *gocui.Gui) error {
 	} else {
 		g.DeleteView(searchView)
 	}
+	if messageText != "" {
+		width := max(min(60, maxX-6), 10)
+		lines := append(wrapText(messageText, width), "", "Esc: close")
+		height := len(lines) + 1
+		x0, y0 := maxX/2-width/2-1, maxY/2-height/2
+		v, err := g.SetView(messageView, x0, y0, x0+width+3, y0+height, 0)
+		if err != nil && !errors.Is(err, gocui.ErrUnknownView) {
+			return err
+		}
+		v.Title = " error "
+		v.Clear()
+		for _, line := range lines {
+			fmt.Fprintln(v, " "+line)
+		}
+	} else {
+		g.DeleteView(messageView)
+	}
 	g.Cursor = searchOpen
 	current := treeView
-	if searchOpen {
+	switch {
+	case messageText != "":
+		current = messageView
+	case searchOpen:
 		current = searchView
 	}
 	_, err := g.SetCurrentView(current)
@@ -505,9 +553,14 @@ func toggleHelp(g *gocui.Gui, v *gocui.View) error {
 	return nil
 }
 
-// escape closes the help popup if it is open, otherwise clears an active
-// filter. The search prompt has its own Esc binding (cancelSearch).
+// escape closes the error popup or the help popup if one is open, otherwise
+// clears an active filter. The search prompt has its own Esc binding
+// (cancelSearch).
 func escape(g *gocui.Gui, v *gocui.View) error {
+	if messageText != "" {
+		messageText = ""
+		return nil
+	}
 	if helpWindowToggle {
 		helpWindowToggle = false
 		return nil
