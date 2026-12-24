@@ -1,3 +1,8 @@
+## 0.2.1 - 2026-12-24
+ - read JSON from the clipboard: `jxon -c` / `jxon --clipboard` at startup, or `p` inside jxon to replace the document (errors show in a popup that `Esc` closes)
+ - the help view shows jxon's version and a link to the project's GitHub page
+ - CI re-runs the tests only on Linux after merging to master, so releases don't wait for macOS runners
+
 ## 0.2.0 - 2026-12-10
  - open a JSON file given as an argument (`jxon data.json`); with no argument, JSON is still read from standard input
  - search and filter: show only the nodes whose keys and/or values match a search term
